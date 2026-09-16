@@ -98,6 +98,8 @@ async def run_youtube(client, entity, topic_id: int, state: dict, youtube):
         return
 
     msgs = await fetch_videos(client, entity, topic_id, state["last_message_id"])
+    skip_ids = set(state.get("skip_message_ids", []))
+    msgs = [m for m in msgs if m.id not in skip_ids]
     if not msgs:
         print("YouTube: no new videos.")
         return

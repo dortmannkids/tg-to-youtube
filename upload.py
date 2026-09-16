@@ -44,11 +44,11 @@ def get_youtube_service():
     return build("youtube", "v3", credentials=creds)
 
 
-def upload_youtube(youtube, filepath: Path, title: str) -> str:
+def upload_youtube(youtube, filepath: Path, title: str, description: str) -> str:
     body = {
         "snippet": {
             "title": title,
-            "description": "#Shorts #DortmannKids",
+            "description": description,
             "tags": ["shorts", "DortmannKids"],
             "categoryId": "22",
         },
@@ -110,7 +110,9 @@ async def run_youtube(client, entity, topic_id: int, state: dict, youtube):
 
         n = state["total_uploaded"] + 1
         caption = (msg.message or "").strip()
-        title = caption if caption else f"DortmannKids Berlin #{n}"
+        first_line = caption.splitlines()[0].strip() if caption else ""
+        title = first_line[:100] if first_line else f"DortmannKids Berlin #{n}"
+        description = caption if caption else "#Shorts #DortmannKids"
 
         with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp:
             tmp_path = Path(tmp.name)
@@ -121,18 +123,17 @@ async def run_youtube(client, entity, topic_id: int, state: dict, youtube):
             await client.download_media(msg, file=str(tmp_path))
 
             print(f"YouTube: uploading '{title}'...", flush=True)
-            video_id = upload_youtube(youtube, tmp_path, title)
+            video_id = upload_youtube(youtube, tmp_path, title, description)
             print(f"YouTube: done https://youtube.com/shorts/{video_id}")
 
-            state["last_message_id"] = msg.id
             state["total_uploaded"] += 1
             state["uploads_today"] += 1
-            save_state(state)
 
         except Exception as e:
-            print(f"YouTube error on message {msg.id}: {e}")
-            break
+            print(f"YouTube error on message {msg.id} (skipping this video): {e}")
         finally:
+            state["last_message_id"] = msg.id
+            save_state(state)
             tmp_path.unlink(missing_ok=True)
 
 

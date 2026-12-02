@@ -15,8 +15,9 @@ TikTok убран из автоматизации (см. decisions.md) — пу�
   стоял на 10934, в очереди 34 видео. Запушено 02.12 (`ee79af1..827b3bf`), ручной прогон 02.12
   загрузил 5 видео (10943–10958), очередь ~26, уходит по 5/день. Видео 11027–11029 загружены
   вручную, в `state.json` → `skip_message_ids`.
-- **Workflow зелёный даже при ошибках загрузки** (из-за этого простой не заметили). Cron `*/10`
-  GitHub на деле запускает 2–3 раза в сутки.
+- **Ошибка загрузки = красный workflow** (с 02.12): видео пропускается, его id пишется в
+  `state.json` → `failed_message_ids` (перезалить вручную), `upload.py` выходит с кодом 1,
+  шаг `Save state` идёт с `if: always()`. Cron `*/10` GitHub на деле запускает 2–3 раза в сутки.
 - **TikTok**: полностью удалён 2026-09-16 (по просьбе пользователя, "больше не
   актуален"). Удалено: `run_tiktok.sh`, `runner.py`, `tiktok_upload_pw.py`,
   `upload_tiktok_local.py`, TikTok-код из `upload.py`, `tiktok-uploader`/`playwright`
@@ -38,5 +39,4 @@ GitHub Secrets: `TELEGRAM_API_ID/HASH/SESSION/GROUP/TOPIC_ID`, `YOUTUBE_CLIENT_I
 (нужно подтверждение перед `gh secret delete`). Детали — в скоупе памяти этой папки.
 
 ## Следующий шаг
-Сделать workflow красным при ошибке загрузки; решить, удалять ли GitHub Secret
-`TIKTOK_SESSIONID` (ещё в repo secrets).
+Решить, удалять ли GitHub Secret `TIKTOK_SESSIONID` (ещё в repo secrets).

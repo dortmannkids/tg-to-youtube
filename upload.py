@@ -92,17 +92,19 @@ async def fetch_videos(client, entity, topic_id: int, min_id: int) -> list:
     return msgs
 
 
-async def run_youtube(client, entity, topic_id: int, state: dict, youtube):
+async def run_youtube(client, entity, topic_id: int, state: dict, youtube) -> list[int]:
+    """Upload new videos; return the message ids that failed in this run."""
+    failed: list[int] = []
     if state["uploads_today"] >= MAX_DAILY_UPLOADS:
         print(f"YouTube: daily limit reached ({MAX_DAILY_UPLOADS}/day). Skipping.")
-        return
+        return failed
 
     msgs = await fetch_videos(client, entity, topic_id, state["last_message_id"])
     skip_ids = set(state.get("skip_message_ids", []))
     msgs = [m for m in msgs if m.id not in skip_ids]
     if not msgs:
         print("YouTube: no new videos.")
-        return
+        return failed
 
     print(f"YouTube: {len(msgs)} new video(s).")
     for msg in msgs:
@@ -133,10 +135,17 @@ async def run_youtube(client, entity, topic_id: int, state: dict, youtube):
 
         except Exception as e:
             print(f"YouTube error on message {msg.id} (skipping this video): {e}")
+            failed.append(msg.id)
+            # Keep a visible list so a skipped video can be re-uploaded later.
+            ids = state.setdefault("failed_message_ids", [])
+            if msg.id not in ids:
+                ids.append(msg.id)
         finally:
             state["last_message_id"] = msg.id
             save_state(state)
             tmp_path.unlink(missing_ok=True)
+
+    return failed
 
 
 async def main():
@@ -164,7 +173,13 @@ async def main():
         await client.get_dialogs()
         entity = await client.get_entity(group)
 
-        await run_youtube(client, entity, topic_id, state, youtube)
+        failed = await run_youtube(client, entity, topic_id, state, youtube)
+
+    if failed:
+        # Fail the workflow run so the error is noticed; state is still saved
+        # by the "Save state" step (if: always()).
+        print(f"YouTube: {len(failed)} video(s) failed: {failed}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
